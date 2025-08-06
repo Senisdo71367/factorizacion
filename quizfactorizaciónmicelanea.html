@@ -1,0 +1,520 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Completo de Factorización</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Poppins:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f0f4f8; }
+        .screen { display: none; }
+        .screen.active { display: flex; align-items: center; justify-content: center; }
+        .game-card { width: 100%; max-width: 48rem; background-color: white; border-radius: 1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.1); padding: 1.5rem; }
+        .btn-primary { background-color: #3b82f6; color: white; font-weight: bold; padding: 0.75rem 1.5rem; border-radius: 0.5rem; transition: all 0.2s; }
+        .btn-primary:hover { background-color: #2563eb; transform: translateY(-2px); }
+        .btn-secondary { background-color: #64748b; color: white; font-weight: bold; padding: 0.75rem 1.5rem; border-radius: 0.5rem; transition: all 0.2s; }
+        .btn-secondary:hover { background-color: #475569; }
+        /* Estilos Nivel 1 */
+        .level1-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 1rem; perspective: 1000px; }
+        .level1-card { transform-style: preserve-3d; transition: transform 0.6s; cursor: pointer; aspect-ratio: 3 / 4; }
+        .level1-card.is-flipped { transform: rotateY(180deg); }
+        .level1-card.is-matched { transform: rotateY(180deg); cursor: default; opacity: 0.5; }
+        .level1-card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; justify-content: center; align-items: center; text-align: center; padding: 0.5rem; border-radius: 0.75rem; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+        .level1-card-face--front { background: linear-gradient(135deg, #4a90e2, #50e3c2); color: white; }
+        .level1-card-face--back { background-color: white; transform: rotateY(180deg); color: #334155; font-size: 1rem; font-weight: 600; }
+        /* Estilos Nivel 2 */
+        .draggable { touch-action: none; cursor: grab; }
+        .draggable:active { cursor: grabbing; transform: scale(1.05); z-index: 10; }
+        .drop-target { transition: background-color 0.3s; }
+        .drop-target.drag-over { background-color: #dbeafe; border-color: #3b82f6; }
+        /* Estilos Nivel 3 */
+        .match-item { cursor: pointer; border: 2px solid transparent; transition: all 0.2s; }
+        .match-item.selected { border-color: #3b82f6; transform: scale(1.05); }
+        .match-item.matched { cursor: default; opacity: 0.8; color: white; }
+        /* Estilos Nivel 4 */
+        .option-btn.correct { background-color: #22c55e !important; color: white; }
+        .option-btn.incorrect { background-color: #ef4444 !important; color: white; opacity: 0.7; }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- PANTALLA DE INICIO -->
+    <div id="start-screen" class="screen active">
+        <div class="game-card text-center">
+            <h1 class="text-4xl font-bold text-slate-800 mb-4" style="font-family: 'Poppins', sans-serif;">Quiz de Factorización</h1>
+            <p class="text-slate-600 mb-8">Ingresa tu nombre para comenzar</p>
+            <div class="max-w-sm mx-auto flex flex-col gap-4">
+                <input type="text" id="name-input" placeholder="Escribe tu nombre aquí..." class="w-full px-4 py-3 border border-slate-300 rounded-lg">
+                <button id="start-button" class="btn-primary">¡Empezar a Jugar!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA NIVEL 1 -->
+    <div id="level-1-screen" class="screen">
+        <div class="game-card">
+            <header class="text-center mb-6"><h1 class="text-2xl font-bold">Nivel 1: Trinomios Cuadrados Perfectos</h1><p>Encuentra todas las parejas.</p></header>
+            <div id="level-1-board" class="level1-board mb-6"></div>
+            <div id="level-1-win-message" class="absolute inset-0 bg-black bg-opacity-70 flex-col items-center justify-center hidden">
+                <div class="bg-white p-8 rounded-xl text-center">
+                    <h2 class="text-3xl font-bold text-green-500">¡Nivel Completado!</h2>
+                    <button id="level-1-continue-btn" class="btn-primary mt-6">Continuar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA NIVEL 2 -->
+    <div id="level-2-screen" class="screen">
+        <div class="game-card">
+             <header class="text-center mb-6"><h1 class="text-2xl font-bold">Nivel 2: Arrastra y Factoriza</h1><p>Arrastra los factores correctos para cada trinomio.</p></header>
+             <div id="level-2-game-area">
+                <div id="level-2-progress" class="text-center font-semibold text-slate-500 mb-4"></div>
+                <div class="bg-slate-100 p-4 rounded-lg text-center mb-8"><h2 class="text-xl font-bold">Factoriza: <span id="level-2-trinomial" class="text-blue-600"></span></h2></div>
+                <div class="flex items-center justify-center gap-3 mb-8">
+                    <span class="text-5xl font-light -mr-1">(</span><div id="level-2-drop-1" class="drop-target w-36 h-20 bg-slate-100 border-2 border-dashed rounded-lg flex items-center justify-center"></div><span class="text-5xl font-light -ml-1">)</span>
+                    <span class="text-5xl font-light -mr-1">(</span><div id="level-2-drop-2" class="drop-target w-36 h-20 bg-slate-100 border-2 border-dashed rounded-lg flex items-center justify-center"></div><span class="text-5xl font-light -ml-1">)</span>
+                </div>
+                <div id="level-2-option-bank" class="grid grid-cols-2 md:grid-cols-3 gap-3 p-4 bg-slate-50 rounded-lg border min-h-[8rem]"></div>
+                <div class="mt-6 text-center">
+                    <button id="level-2-check-btn" class="btn-primary">Verificar</button>
+                    <button id="level-2-next-btn" class="btn-primary hidden">Siguiente</button>
+                </div>
+             </div>
+             <div id="level-2-end-message" class="hidden text-center">
+                <h2 class="text-2xl font-bold text-green-500">¡Nivel 2 Completado!</h2>
+                <p id="level-2-final-score" class="my-4 text-xl"></p>
+                <button id="level-2-continue-btn" class="btn-primary">Continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA NIVEL 3 -->
+    <div id="level-3-screen" class="screen">
+        <div class="game-card">
+            <header class="text-center mb-6"><h1 class="text-2xl font-bold">Nivel 3: Une las Parejas</h1><p>Toca una expresión y luego su pareja correcta para colorearlas.</p></header>
+            <div id="level-3-match-area" class="grid grid-cols-2 gap-x-8 md:gap-x-16">
+                <div id="level-3-left-col" class="space-y-4 flex flex-col justify-around z-10"></div>
+                <div id="level-3-right-col" class="space-y-4 flex flex-col justify-around z-10"></div>
+            </div>
+            <div class="mt-8 text-center">
+                <button id="level-3-continue-btn" class="btn-primary hidden">Continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA NIVEL 4 -->
+    <div id="level-4-screen" class="screen">
+         <div class="game-card">
+            <header class="text-center mb-6"><h1 class="text-2xl font-bold">Nivel 4: El Desafío Final</h1><p>Identifica el caso y elige la factorización correcta.</p></header>
+            <main id="level-4-quiz-area">
+                <div class="flex justify-between items-center mb-4">
+                    <div id="level-4-progress" class="font-semibold text-slate-500"></div>
+                    <div id="level-4-score" class="font-bold text-blue-600"></div>
+                </div>
+                <div class="bg-slate-100 p-6 rounded-lg text-center mb-6"><h2 id="level-4-expression" class="text-3xl font-bold"></h2></div>
+                <div id="level-4-options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                <div class="mt-8 text-center"><button id="level-4-next-btn" class="btn-primary w-full hidden">Siguiente</button></div>
+            </main>
+            <div id="level-4-final-screen" class="hidden text-center">
+                 <h2 class="text-3xl font-bold text-green-500">¡Desafío Completado!</h2>
+                 <p id="level-4-final-score" class="text-2xl my-4"></p>
+                 <button id="level-4-continue-btn" class="btn-primary">Finalizar Quiz</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE RESUMEN FINAL -->
+    <div id="final-summary-screen" class="screen">
+        <div class="game-card text-center">
+            <h1 class="text-3xl font-bold text-slate-800" style="font-family: 'Poppins', sans-serif;">Resumen de tu Desempeño</h1>
+            <p id="final-summary-name" class="text-slate-600 mt-2 mb-8 text-lg"></p>
+            <div id="scores-by-level" class="text-left max-w-sm mx-auto space-y-3 mb-8"></div>
+            <div class="bg-blue-100 border-2 border-blue-500 p-6 rounded-lg">
+                <p class="text-slate-700 text-lg">Tu nota final es:</p>
+                <p id="final-grade" class="text-6xl font-bold text-blue-600 my-2">--</p>
+                <p class="font-semibold text-red-600 mt-4 text-lg">¡Felicitaciones! Muéstrale esta nota a tu profesor.</p>
+            </div>
+            <button id="restart-quiz-btn" class="btn-primary mt-8">Jugar de Nuevo</button>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const screens = document.querySelectorAll('.screen');
+        let playerName = '';
+        const levelScores = { 1: null, 2: null, 3: null, 4: null };
+        let shuffledLevels = [];
+        let currentLevelInSequence = 0;
+
+        function showScreen(screenId) {
+            screens.forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function startNextLevel() {
+            if (currentLevelInSequence < shuffledLevels.length) {
+                const levelId = shuffledLevels[currentLevelInSequence];
+                showScreen(`level-${levelId}-screen`);
+                window[`initLevel${levelId}`]();
+            } else {
+                showFinalSummary();
+            }
+        }
+        
+        function showFinalSummary() {
+            document.getElementById('final-summary-name').textContent = `Estudiante: ${playerName}`;
+            const scoresContainer = document.getElementById('scores-by-level');
+            scoresContainer.innerHTML = '';
+            let totalScore = 0;
+            let levelsPlayed = 0;
+
+            for (const level of shuffledLevels) { // Mostrar en el orden jugado
+                const score = levelScores[level];
+                const scoreDiv = document.createElement('div');
+                scoreDiv.classList.add('flex', 'justify-between', 'items-center', 'p-2', 'bg-slate-100', 'rounded');
+                scoreDiv.innerHTML = `<span class="font-semibold">Nivel ${level}:</span> <span class="font-bold text-blue-600">${Math.round(score)} / 100</span>`;
+                scoresContainer.appendChild(scoreDiv);
+                totalScore += score;
+                levelsPlayed++;
+            }
+
+            const finalGrade = levelsPlayed > 0 ? Math.round(totalScore / levelsPlayed) : 0;
+            document.getElementById('final-grade').textContent = finalGrade;
+            showScreen('final-summary-screen');
+        }
+
+        document.getElementById('start-button').addEventListener('click', () => {
+            playerName = document.getElementById('name-input').value.trim() || 'Estudiante';
+            for (const level in levelScores) { levelScores[level] = null; }
+            shuffledLevels = [1, 2, 3, 4].sort(() => Math.random() - 0.5);
+            currentLevelInSequence = 0;
+            startNextLevel();
+        });
+
+        document.getElementById('restart-quiz-btn').addEventListener('click', () => showScreen('start-screen'));
+
+        window.completeLevel = (level, score) => {
+            levelScores[level] = score;
+            currentLevelInSequence++;
+            startNextLevel();
+        };
+
+        // --- LÓGICA NIVEL 1 ---
+        (() => {
+            const board = document.getElementById('level-1-board');
+            const winMessage = document.getElementById('level-1-win-message');
+            const pairs = [
+                { id: 1, c: 'x²+2x+1' }, { id: 1, c: '(x+1)²' },
+                { id: 2, c: 'x²+8x+16' }, { id: 2, c: '(x+4)²' },
+                { id: 3, c: 'x²-10x+25' }, { id: 3, c: '(x-5)²' },
+                { id: 4, c: 'x²+12x+36' }, { id: 4, c: '(x+6)²' },
+                { id: 5, c: 'x²-2x+1' }, { id: 5, c: '(x-1)²' },
+                { id: 6, c: 'x²+6x+9' }, { id: 6, c: '(x+3)²' },
+                { id: 7, c: 'x²-14x+49' }, { id: 7, c: '(x-7)²' },
+                { id: 8, c: 'x²+16x+64' }, { id: 8, c: '(x+8)²' },
+                { id: 9, c: 'x²-18x+81' }, { id: 9, c: '(x-9)²' },
+                { id: 10, c: 'x²+20x+100' }, { id: 10, c: '(x+10)²' }
+            ];
+            let flippedCards = [], lockBoard = false, matchedPairs = 0;
+
+            window.initLevel1 = () => {
+                board.innerHTML = '';
+                winMessage.style.display = 'none';
+                flippedCards = []; lockBoard = false; matchedPairs = 0;
+                pairs.sort(() => Math.random() - 0.5).forEach(p => {
+                    const card = document.createElement('div');
+                    card.className = 'level1-card'; card.dataset.id = p.id;
+                    card.innerHTML = `<div class="level1-card-face level1-card-face--front">?</div><div class="level1-card-face level1-card-face--back">${p.c}</div>`;
+                    card.addEventListener('click', () => flipCard(card));
+                    board.appendChild(card);
+                });
+            };
+            function flipCard(card) {
+                if (lockBoard || card.classList.contains('is-flipped')) return;
+                card.classList.add('is-flipped');
+                flippedCards.push(card);
+                if (flippedCards.length === 2) {
+                    lockBoard = true;
+                    flippedCards[0].dataset.id === flippedCards[1].dataset.id ? disableCards() : unflipCards();
+                }
+            }
+            function disableCards() {
+                flippedCards.forEach(c => c.classList.add('is-matched'));
+                matchedPairs++;
+                resetBoard();
+                if (matchedPairs === pairs.length / 2) setTimeout(() => winMessage.style.display = 'flex', 500);
+            }
+            function unflipCards() { setTimeout(() => { flippedCards.forEach(c => c.classList.remove('is-flipped')); resetBoard(); }, 1200); }
+            function resetBoard() { [flippedCards, lockBoard] = [[], false]; }
+            document.getElementById('level-1-continue-btn').addEventListener('click', () => window.completeLevel(1, 100));
+        })();
+
+        // --- LÓGICA NIVEL 2 ---
+        (() => {
+            const problems = [
+                { t: 'x²+5x+6', f: ['x+2', 'x+3'], o: ['x-2', 'x+6'] },
+                { t: 'x²-7x+10', f: ['x-2', 'x-5'], o: ['x+2', 'x-1'] },
+                { t: 'x²+3x-18', f: ['x+6', 'x-3'], o: ['x-6', 'x+3'] },
+                { t: 'x²-x-20', f: ['x-5', 'x+4'], o: ['x+5', 'x-4'] }
+            ];
+            let currentProblemIndex, score, shuffledProblems;
+            const gameArea = document.getElementById('level-2-game-area'), endMessage = document.getElementById('level-2-end-message');
+            const trinomialEl = document.getElementById('level-2-trinomial'), drop1 = document.getElementById('level-2-drop-1'), drop2 = document.getElementById('level-2-drop-2'), bank = document.getElementById('level-2-option-bank');
+            const checkBtn = document.getElementById('level-2-check-btn'), nextBtn = document.getElementById('level-2-next-btn'), progressEl = document.getElementById('level-2-progress');
+            
+            window.initLevel2 = () => {
+                currentProblemIndex = 0; score = 0;
+                shuffledProblems = [...problems].sort(() => Math.random() - 0.5);
+                gameArea.style.display = 'block'; endMessage.style.display = 'none';
+                loadProblem2();
+            };
+
+            function loadProblem2() {
+                progressEl.textContent = `Problema ${currentProblemIndex + 1} / ${shuffledProblems.length}`;
+                const p = shuffledProblems[currentProblemIndex];
+                trinomialEl.innerHTML = p.t;
+                [drop1.innerHTML, drop2.innerHTML, bank.innerHTML] = ['', '', ''];
+                nextBtn.style.display = 'none'; checkBtn.style.display = 'inline-block';
+                const options = [...p.f, ...p.o];
+                options.sort(() => Math.random() - 0.5).forEach((opt, index) => {
+                    const div = document.createElement('div');
+                    div.id = `l2-opt-${index}`;
+                    div.textContent = opt; 
+                    div.draggable = true;
+                    div.className = 'draggable p-3 bg-white rounded-md shadow text-center font-semibold';
+                    bank.appendChild(div);
+                });
+                addDragListeners2();
+            }
+
+            function addDragListeners2() {
+                document.querySelectorAll('#level-2-screen .draggable').forEach(item => {
+                    item.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('text/plain', e.target.id);
+                        setTimeout(() => item.style.visibility = 'hidden', 0);
+                    });
+                    item.addEventListener('dragend', (e) => {
+                        item.style.visibility = 'visible';
+                    });
+                });
+
+                [drop1, drop2, bank].forEach(target => {
+                    target.addEventListener('dragover', e => {
+                        e.preventDefault();
+                        target.classList.add('drag-over');
+                    });
+                    target.addEventListener('dragleave', () => {
+                        target.classList.remove('drag-over');
+                    });
+                    target.addEventListener('drop', e => {
+                        e.preventDefault();
+                        target.classList.remove('drag-over');
+                        const id = e.dataTransfer.getData('text/plain');
+                        const draggedElement = document.getElementById(id);
+                        if (draggedElement && (target === bank || target.children.length === 0)) {
+                            target.appendChild(draggedElement);
+                        }
+                    });
+                });
+            }
+
+            checkBtn.addEventListener('click', () => {
+                const ans1 = drop1.children[0]?.textContent;
+                const ans2 = drop2.children[0]?.textContent;
+                const correctFactors = shuffledProblems[currentProblemIndex].f;
+                if (correctFactors.includes(ans1) && correctFactors.includes(ans2) && ans1 !== ans2) {
+                    score++;
+                }
+                checkBtn.style.display = 'none';
+                nextBtn.style.display = 'inline-block';
+            });
+
+            nextBtn.addEventListener('click', () => {
+                currentProblemIndex++;
+                if (currentProblemIndex < shuffledProblems.length) {
+                    loadProblem2();
+                } else {
+                    gameArea.style.display = 'none';
+                    endMessage.style.display = 'block';
+                    document.getElementById('level-2-final-score').textContent = `Tu puntuación: ${score} / ${shuffledProblems.length}`;
+                }
+            });
+            document.getElementById('level-2-continue-btn').addEventListener('click', () => window.completeLevel(2, (score / shuffledProblems.length) * 100));
+        })();
+
+        // --- LÓGICA NIVEL 3 (CORREGIDA) ---
+        (() => {
+            const pairs = [ 
+                { id: 1, p: 'x²-9', s: '(x-3)(x+3)' }, { id: 2, p: 'x²-25', s: '(x-5)(x+5)' }, 
+                { id: 3, p: '4x²-1', s: '(2x-1)(2x+1)' }, { id: 4, p: 'x²-81', s: '(x-9)(x+9)' }, 
+                { id: 5, p: '16x²-49', s: '(4x-7)(4x+7)' }, { id: 6, p: 'x²-1', s: '(x-1)(x+1)' },
+                { id: 7, p: 'x²-36', s: '(x-6)(x+6)' }, { id: 8, p: '9x²-64', s: '(3x-8)(3x+8)' },
+                { id: 9, p: 'x²-100', s: '(x-10)(x+10)' }, { id: 10, p: '49x²-4', s: '(7x-2)(7x+2)' }
+            ];
+            const colors = ['#34d399', '#60a5fa', '#fb923c', '#a78bfa', '#f472b6', '#f87171', '#fbbf24', '#4ade80', '#818cf8', '#c084fc'];
+            let selectedLeft, matchedCount, currentColorIndex;
+            const leftCol = document.getElementById('level-3-left-col'), rightCol = document.getElementById('level-3-right-col');
+            const continueBtn = document.getElementById('level-3-continue-btn');
+
+            window.initLevel3 = () => {
+                [leftCol.innerHTML, rightCol.innerHTML] = ['', ''];
+                selectedLeft = null; matchedCount = 0; currentColorIndex = 0;
+                continueBtn.style.display = 'none';
+                
+                const problems = pairs.map(p => ({ id: p.id, content: p.p }));
+                const solutions = [...pairs].sort(() => Math.random() - 0.5).map(p => ({ id: p.id, content: p.s }));
+                
+                problems.forEach(itemData => {
+                    const div = document.createElement('div');
+                    div.innerHTML = itemData.content;
+                    div.dataset.id = itemData.id;
+                    div.className = 'match-item p-4 bg-slate-100 rounded-lg text-center font-semibold';
+                    div.addEventListener('click', () => selectLeftItem(div));
+                    leftCol.appendChild(div);
+                });
+
+                solutions.forEach(itemData => {
+                    const div = document.createElement('div');
+                    div.innerHTML = itemData.content;
+                    div.dataset.id = itemData.id;
+                    div.className = 'match-item p-4 bg-white border-2 border-slate-200 rounded-lg text-center font-semibold';
+                    div.addEventListener('click', () => selectRightItem(div));
+                    rightCol.appendChild(div);
+                });
+            };
+
+            function selectLeftItem(item) {
+                if (item.classList.contains('matched')) return;
+                if (selectedLeft) selectedLeft.classList.remove('selected');
+                selectedLeft = item;
+                item.classList.add('selected');
+            }
+
+            function selectRightItem(item) {
+                if (!selectedLeft || item.classList.contains('matched')) return;
+                
+                if (selectedLeft.dataset.id === item.dataset.id) {
+                    const color = colors[currentColorIndex % colors.length];
+                    selectedLeft.style.backgroundColor = color;
+                    item.style.backgroundColor = color;
+                    selectedLeft.classList.add('matched');
+                    item.classList.add('matched');
+                    selectedLeft.classList.remove('selected');
+                    selectedLeft = null;
+                    matchedCount++;
+                    currentColorIndex++;
+                    if (matchedCount === pairs.length) {
+                        continueBtn.style.display = 'inline-block';
+                    }
+                } else {
+                    selectedLeft.classList.remove('selected');
+                    selectedLeft = null;
+                }
+            }
+            continueBtn.addEventListener('click', () => window.completeLevel(3, 100));
+        })();
+
+        // --- LÓGICA NIVEL 4 ---
+        (() => {
+            const problems = [
+                // Diferencia de Cuadrados (17)
+                { e: 'x² - 16', a: '(x-4)(x+4)', o: ['(x-4)²','(x-8)(x+2)','(x+16)(x-1)'] },
+                { e: '9x² - 1', a: '(3x-1)(3x+1)', o: ['(3x-1)²','(9x-1)(x+1)','(x-1)(9x+1)'] },
+                { e: 'x² - 49', a: '(x-7)(x+7)', o: ['(x-7)²','(x-49)(x+1)','(x+7)²'] },
+                { e: '25x² - 4', a: '(5x-2)(5x+2)', o: ['(5x-2)²','(25x-1)(x+4)','(5x+2)²'] },
+                { e: 'x² - 1', a: '(x-1)(x+1)', o: ['(x-1)²','x(x-1)','(x+1)²'] },
+                { e: 'x² - 64', a: '(x-8)(x+8)', o: ['(x-8)²','(x-32)(x+2)','(x+8)²'] },
+                { e: '4x² - 25', a: '(2x-5)(2x+5)', o: ['(2x-5)²','(4x-5)(x+5)','(2x+5)²'] },
+                { e: 'x² - 121', a: '(x-11)(x+11)', o: ['(x-11)²','(x+121)(x-1)','(x-22)(x+5.5)'] },
+                { e: '36x² - 1', a: '(6x-1)(6x+1)', o: ['(6x-1)²','(18x-1)(2x+1)','(6x+1)²'] },
+                { e: '100x² - 9', a: '(10x-3)(10x+3)', o: ['(10x-3)²','(10x+3)²','(50x-3)(2x+3)'] },
+                { e: 'x² - 4', a: '(x-2)(x+2)', o: ['(x-2)²','(x+2)²','(x-4)(x+1)'] },
+                { e: '49x² - 16', a: '(7x-4)(7x+4)', o: ['(7x-4)²','(7x+4)²','(49x-16)(x+1)'] },
+                { e: 'x² - 144', a: '(x-12)(x+12)', o: ['(x-12)²','(x+12)²','(x-24)(x+6)'] },
+                { e: '16x² - 81', a: '(4x-9)(4x+9)', o: ['(4x-9)²','(4x+9)²','(8x-9)(2x+9)'] },
+                { e: '81x² - 4', a: '(9x-2)(9x+2)', o: ['(9x-2)²','(9x+2)²','(27x-2)(3x+2)'] },
+                { e: 'x² - 225', a: '(x-15)(x+15)', o: ['(x-15)²','(x+15)²','(x-25)(x+9)'] },
+                { e: '64x² - 9', a: '(8x-3)(8x+3)', o: ['(8x-3)²','(8x+3)²','(32x-3)(2x+3)'] },
+                // Trinomio Cuadrado Perfecto (17)
+                { e: 'x² + 10x + 25', a: '(x+5)²', o: ['(x-5)²','(x+25)(x+1)','(x+5)(x-5)'] },
+                { e: 'x² - 6x + 9', a: '(x-3)²', o: ['(x+3)²','(x-3)(x+3)','(x-9)(x+1)'] },
+                { e: 'x² + 14x + 49', a: '(x+7)²', o: ['(x-7)²','(x+7)(x-7)','(x+49)(x+1)'] },
+                { e: 'x² + 4x + 4', a: '(x+2)²', o: ['(x-2)²','(x+2)(x-2)','(x+4)(x+1)'] },
+                { e: 'x² - 18x + 81', a: '(x-9)²', o: ['(x+9)²','(x-9)(x+9)','(x-27)(x-3)'] },
+                { e: 'x² + 2x + 1', a: '(x+1)²', o: ['(x-1)²','(x+1)(x-1)','x(x+2)'] },
+                { e: 'x² - 20x + 100', a: '(x-10)²', o: ['(x+10)²','(x-10)(x+10)','(x-20)(x-5)'] },
+                { e: '4x² + 20x + 25', a: '(2x+5)²', o: ['(2x-5)²','(4x+5)(x+5)','(2x+5)(2x-5)'] },
+                { e: '9x² - 12x + 4', a: '(3x-2)²', o: ['(3x+2)²','(9x-2)(x-2)','(3x-2)(3x+2)'] },
+                { e: 'x² + 22x + 121', a: '(x+11)²', o: ['(x-11)²','(x+11)(x-11)','(x+121)(x+1)'] },
+                { e: 'x² - 8x + 16', a: '(x-4)²', o: ['(x+4)²','(x-8)(x-2)','(x-4)(x+4)'] },
+                { e: '25x² + 10x + 1', a: '(5x+1)²', o: ['(5x-1)²','(25x+1)(x+1)','(5x+1)(5x-1)'] },
+                { e: 'x² - 24x + 144', a: '(x-12)²', o: ['(x+12)²','(x-12)(x+12)','(x-18)(x-8)'] },
+                { e: '16x² + 24x + 9', a: '(4x+3)²', o: ['(4x-3)²','(16x+9)(x+1)','(4x+3)(4x-3)'] },
+                { e: 'x² - 4x + 4', a: '(x-2)²', o: ['(x+2)²','(x-2)(x+2)','(x-1)(x-4)'] },
+                { e: '49x² - 28x + 4', a: '(7x-2)²', o: ['(7x+2)²','(49x-2)(x-2)','(7x-2)(7x+2)'] },
+                { e: 'x² + 30x + 225', a: '(x+15)²', o: ['(x-15)²','(x+15)(x-15)','(x+25)(x+9)'] },
+                // Trinomio x²+bx+c (16)
+                { e: 'x² + 7x + 12', a: '(x+3)(x+4)', o: ['(x+6)(x+2)','(x+12)(x+1)','(x-3)(x-4)'] },
+                { e: 'x² - 2x - 15', a: '(x-5)(x+3)', o: ['(x-5)(x-3)','(x+5)(x-3)','(x-15)(x+1)'] },
+                { e: 'x² - 8x + 12', a: '(x-6)(x-2)', o: ['(x-4)²','(x+6)(x+2)','(x-12)(x+1)'] },
+                { e: 'x² + 8x + 15', a: '(x+3)(x+5)', o: ['(x-3)(x-5)','(x+15)(x+1)','(x+8)(x+7)'] },
+                { e: 'x² - 9x + 20', a: '(x-4)(x-5)', o: ['(x+4)(x+5)','(x-10)(x-2)','(x-20)(x-1)'] },
+                { e: 'x² + 5x - 14', a: '(x+7)(x-2)', o: ['(x-7)(x+2)','(x+14)(x-1)','(x-14)(x+1)'] },
+                { e: 'x² - 3x - 10', a: '(x-5)(x+2)', o: ['(x+5)(x-2)','(x-10)(x+1)','(x+10)(x-1)'] },
+                { e: 'x² + 6x + 8', a: '(x+4)(x+2)', o: ['(x-4)(x-2)','(x+8)(x+1)','(x+3)²'] },
+                { e: 'x² - x - 30', a: '(x-6)(x+5)', o: ['(x+6)(x-5)','(x-10)(x+3)','(x-15)(x+2)'] },
+                { e: 'x² + 11x + 24', a: '(x+8)(x+3)', o: ['(x-8)(x-3)','(x+6)(x+4)','(x+12)(x+2)'] },
+                { e: 'x² + 2x - 8', a: '(x+4)(x-2)', o: ['(x-4)(x+2)','(x+8)(x-1)','(x-8)(x+1)'] },
+                { e: 'x² - 7x + 6', a: '(x-6)(x-1)', o: ['(x+6)(x+1)','(x-3)(x-2)','(x-6)(x+1)'] },
+                { e: 'x² + x - 12', a: '(x+4)(x-3)', o: ['(x-4)(x+3)','(x+6)(x-2)','(x-6)(x+2)'] },
+                { e: 'x² - 10x + 21', a: '(x-7)(x-3)', o: ['(x+7)(x+3)','(x-21)(x-1)','(x-7)(x+3)'] },
+                { e: 'x² + 3x - 4', a: '(x+4)(x-1)', o: ['(x-4)(x+1)','(x+2)(x-2)','(x-4)(x-1)'] },
+                { e: 'x² - 5x - 24', a: '(x-8)(x+3)', o: ['(x+8)(x-3)','(x-6)(x-4)','(x-12)(x+2)'] },
+            ];
+            let currentProblemIndex, score, shuffledProblems;
+            const quizArea = document.getElementById('level-4-quiz-area'), finalScreen = document.getElementById('level-4-final-screen');
+            const progress = document.getElementById('level-4-progress'), scoreEl = document.getElementById('level-4-score'), expressionEl = document.getElementById('level-4-expression'), optionsGrid = document.getElementById('level-4-options-grid'), nextBtn = document.getElementById('level-4-next-btn');
+            
+            window.initLevel4 = () => {
+                currentProblemIndex = 0; score = 0;
+                shuffledProblems = [...problems].sort(() => Math.random() - 0.5);
+                quizArea.style.display = 'block'; finalScreen.style.display = 'none';
+                loadProblem4();
+            };
+            function loadProblem4() {
+                progress.textContent = `Pregunta ${currentProblemIndex + 1} / ${shuffledProblems.length}`;
+                scoreEl.textContent = `Puntuación: ${score}`;
+                const p = shuffledProblems[currentProblemIndex];
+                expressionEl.innerHTML = p.e;
+                optionsGrid.innerHTML = ''; nextBtn.style.display = 'none';
+                const options = [p.a, ...p.o].sort(() => Math.random() - 0.5);
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.innerHTML = opt; btn.className = 'option-btn w-full p-4 bg-white border-2 rounded-lg font-semibold';
+                    btn.addEventListener('click', () => selectAnswer4(btn, opt === p.a));
+                    optionsGrid.appendChild(btn);
+                });
+            }
+            function selectAnswer4(btn, isCorrect) {
+                document.querySelectorAll('#level-4-options-grid .option-btn').forEach(b => b.disabled = true);
+                if (isCorrect) { btn.classList.add('correct'); score++; } else { btn.classList.add('incorrect'); }
+                nextBtn.style.display = 'block';
+            }
+            nextBtn.addEventListener('click', () => {
+                currentProblemIndex++;
+                if (currentProblemIndex < shuffledProblems.length) loadProblem4();
+                else {
+                    quizArea.style.display = 'none'; finalScreen.style.display = 'block';
+                    document.getElementById('level-4-final-score').textContent = `Tu puntuación: ${score} / ${shuffledProblems.length}`;
+                }
+            });
+            document.getElementById('level-4-continue-btn').addEventListener('click', () => window.completeLevel(4, (score / shuffledProblems.length) * 100));
+        })();
+    });
+    </script>
+</body>
+</html>
